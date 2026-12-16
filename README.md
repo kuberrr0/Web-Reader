@@ -13,6 +13,8 @@ A comic and manga reader for `.cbz` / `.zip` files that runs entirely in the bro
 - Tap zones, swipe, keyboard shortcuts (press `?`), wheel-to-turn at page edges, page slider
 - Page thumbnails, bookmarks, remembers your page, "read next" at the end of a book
 - Full screen, background colour and brightness controls, auto-hiding controls
+- Open folders of images as books (subfolders are read as chapters, in natural order), by picker or drag and drop
+- Image adjustments: brightness, contrast, saturation, warmth, grayscale, invert, sharpen, presets, automatic margin trimming, rotate and mirror, and saving an edited page as PNG
 - Built-in sample book to try it out
 
 No build step and no dependencies: a single `index.html` with its own ZIP reader (uses the browser's `DecompressionStream`).
