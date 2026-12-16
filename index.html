@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Koma CBZ reader</title>
-<meta name="claude:search" content="A comic and manga reader for CBZ and ZIP files that runs in the browser. Drop archives onto a library shelf, then read them page by page, as two-page spreads, or as a continuous vertical webtoon strip, left to right or right to left. It has fit and zoom controls, thumbnails, bookmarks, keyboard and swipe navigation, and remembers where you stopped. Black and white ink look with a red accent, like a manga e-reader.">
+<meta name="claude:search" content="A comic and manga reader for CBZ and ZIP files and image folders that runs in the browser. Drop archives or folders onto a library shelf, then read them page by page, as two-page spreads, or as a continuous vertical webtoon strip, left to right or right to left. It has fit and zoom controls, image adjustments like brightness, contrast, invert and margin trimming, thumbnails, bookmarks, keyboard and swipe navigation, and remembers where you stopped. Black and white ink look with a red accent, like a manga e-reader.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
@@ -76,7 +76,8 @@ button{cursor:pointer}
 #reader{position:fixed;inset:0;background:var(--rbg,#111);color:#fff;overflow:hidden;z-index:10}
 #stage{position:absolute;inset:0;overflow:auto;display:flex;touch-action:none;scrollbar-width:thin;-webkit-user-select:none;user-select:none}
 #reader.vert #stage{touch-action:pan-x pan-y;display:block}
-#sheet{margin:auto;display:flex;flex:none}
+#rotbox{margin:auto;flex:none;position:relative}
+#sheet{display:flex;transform-origin:0 0;position:absolute;left:0;top:0}
 #sheet img{display:block;flex:none;-webkit-user-drag:none;image-rendering:auto}
 #reader.gap #sheet{gap:4px}
 #strip{margin:0 auto;display:flex;flex-direction:column}
@@ -123,6 +124,9 @@ button{cursor:pointer}
 .th.cur{border-color:var(--red)}
 .th.mk::after{content:"";position:absolute;top:0;right:8px;width:12px;height:18px;background:var(--red);clip-path:polygon(0 0,100% 0,100% 100%,50% 75%,0 100%)}
 .th:focus-visible{outline:3px solid var(--red)}
+#pimg .row2{display:flex;flex-wrap:wrap;gap:8px}
+#pimg .row2 .btn{min-height:40px;border-color:#555;background:#242424;color:#fff;font-size:15px;padding:0 14px}
+#pimg .row2 .btn.pri{background:var(--red);border-color:var(--red)}
 #help{position:absolute;inset:0;z-index:6;background:#000c;display:grid;place-items:center;padding:16px}
 #help .box{background:#151515;border:1px solid #333;border-radius:14px;padding:22px;width:min(560px,100%);max-height:100%;overflow:auto}
 #help h4{font:22px/1 var(--disp);margin:0 0 14px}
@@ -152,7 +156,9 @@ button{cursor:pointer}
       <option value="title">Title</option>
       <option value="added">Recently added</option>
     </select>
+    <button class="btn" id="dirbtn" type="button">Open folder</button>
     <button class="btn pri" id="openbtn" type="button">Open CBZ files</button>
+    <input id="dir" type="file" webkitdirectory multiple hidden>
     <input id="file" type="file" accept=".cbz,.zip,application/zip,application/vnd.comicbook+zip" multiple hidden>
   </header>
   <section id="hero">
@@ -163,17 +169,18 @@ button{cursor:pointer}
     <h3>Library <small id="count"></small></h3>
     <div id="shelf"></div>
   </section>
-  <footer id="lfoot">Files are read on this device and kept in this browser's storage. Nothing is uploaded. Press ? while reading for shortcuts.</footer>
+  <footer id="lfoot">Open .cbz files or a folder of images (each folder becomes a book, with subfolders read as chapters in order). Files are read on this device and kept in this browser's storage. Nothing is uploaded. Press ? while reading for shortcuts.</footer>
 </main>
 
 <section id="reader" hidden aria-label="Reader">
-  <div id="stage" tabindex="-1"><div id="sheet"></div><div id="strip" hidden></div></div>
+  <div id="stage" tabindex="-1"><div id="rotbox"><div id="sheet"></div></div><div id="strip" hidden></div></div>
   <div id="spin" hidden></div>
   <header class="bars" id="top">
     <button class="ib" id="back" type="button" title="Back to library (Esc)" aria-label="Back to library"><svg viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button>
     <div id="rtitle"></div>
     <button class="ib" id="bmk" type="button" title="Bookmark this page (B)" aria-label="Bookmark this page"><svg class="fillon" viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4.5L6 21z"/></svg></button>
     <button class="ib" id="thb" type="button" title="Pages (T)" aria-label="Show pages"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="8"/><rect x="14" y="3" width="7" height="8"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></svg></button>
+    <button class="ib" id="imgb" type="button" title="Image adjustments (E)" aria-label="Image adjustments"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 3v18M12 3a9 9 0 0 1 0 18" fill="currentColor"/></svg></button>
     <button class="ib" id="setb" type="button" title="Reading settings (S)" aria-label="Reading settings"><svg viewBox="0 0 24 24"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg></button>
     <button class="ib" id="fsb" type="button" title="Full screen (F)" aria-label="Full screen"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/></svg></button>
     <button class="ib" id="helpb" type="button" title="Shortcuts (?)" aria-label="Keyboard shortcuts"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7M12 17h.01"/></svg></button>
@@ -204,10 +211,28 @@ button{cursor:pointer}
         <label class="chk"><input type="checkbox" id="taps"> Tap left and right edges to turn pages</label>
       </div>
       <div class="fld"><span class="lb">Background</span><div class="seg" data-k="bg"><button type="button" data-v="#111">Black</button><button type="button" data-v="#3a3a3a">Gray</button><button type="button" data-v="#f4f4f4">White</button></div></div>
-      <div class="fld"><label for="bright">Brightness <span id="brv"></span></label><input id="bright" type="range" min="40" max="120" step="5"></div>
       <p class="hint">Layout, direction and fit are saved for each book. Other settings apply to every book.</p>
     </div>
   </aside>
+  <aside class="panel" id="pimg" hidden aria-label="Image adjustments">
+    <header><h4>Image</h4><button class="ib" data-close type="button" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
+    <div class="body">
+      <div class="fld"><span class="lb">Presets</span><div class="seg" id="presets"><button type="button" data-p="orig">Original</button><button type="button" data-p="crisp">Crisp ink</button><button type="button" data-p="paper">Warm paper</button><button type="button" data-p="night">Night</button><button type="button" data-p="vivid">Vivid</button></div></div>
+      <div class="fld"><label for="bright">Brightness <span id="brv"></span></label><input id="bright" type="range" min="30" max="150" step="5"></div>
+      <div class="fld"><label for="contrast">Contrast <span id="cov"></span></label><input id="contrast" type="range" min="50" max="200" step="5"></div>
+      <div class="fld"><label for="sat">Saturation <span id="sav"></span></label><input id="sat" type="range" min="0" max="200" step="5"></div>
+      <div class="fld"><label for="warm">Warmth <span id="wav"></span></label><input id="warm" type="range" min="0" max="100" step="5"><p class="hint">Adds a sepia tone that is easier on the eyes at night.</p></div>
+      <div class="fld">
+        <label class="chk"><input type="checkbox" id="gray"> Grayscale</label>
+        <label class="chk"><input type="checkbox" id="invert"> Invert colors (white text on black)</label>
+        <label class="chk"><input type="checkbox" id="crop"> Trim page margins automatically</label>
+        <label class="chk"><input type="checkbox" id="sharp"> Sharpen</label>
+      </div>
+      <div class="fld" id="rotf"><span class="lb">Rotate and flip</span><div class="row2"><button class="btn" type="button" id="rotl">Rotate left</button><button class="btn" type="button" id="rotr">Rotate right</button><button class="btn" type="button" id="flip">Mirror</button></div><p class="hint">Rotation is for this reading session. Shortcut: R.</p></div>
+      <div class="fld"><span class="lb">This page</span><div class="row2"><button class="btn pri" type="button" id="savepg">Save page with edits</button><button class="btn" type="button" id="imgreset">Reset all</button></div><p class="hint">Saves the current page as a PNG with your adjustments applied.</p></div>
+    </div>
+  </aside>
+  <svg width="0" height="0" style="position:absolute" aria-hidden="true"><filter id="shp"><feConvolveMatrix order="3" preserveAlpha="true" kernelMatrix="0 -0.6 0 -0.6 3.4 -0.6 0 -0.6 0"/></filter></svg>
   <aside class="panel" id="pthumb" hidden aria-label="Pages">
     <header><h4>Pages</h4><label class="chk" style="margin-left:auto;margin-right:6px;font-size:15px"><input type="checkbox" id="onlymk"> Bookmarks</label><button class="ib" data-close type="button" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
     <div class="body"><div id="thumbs"></div></div>
@@ -224,7 +249,8 @@ button{cursor:pointer}
       <dt><kbd>D</kbd></dt><dd>Switch reading direction</dd>
       <dt><kbd>W</kbd></dt><dd>Switch fit mode</dd>
       <dt><kbd>B</kbd></dt><dd>Bookmark the current page</dd>
-      <dt><kbd>T</kbd> <kbd>S</kbd></dt><dd>Page thumbnails, settings</dd>
+      <dt><kbd>T</kbd> <kbd>S</kbd> <kbd>E</kbd></dt><dd>Page thumbnails, settings, image adjustments</dd>
+      <dt><kbd>R</kbd> <kbd>I</kbd></dt><dd>Rotate the page, invert colors</dd>
       <dt><kbd>F</kbd></dt><dd>Full screen</dd>
       <dt><kbd>[</kbd> <kbd>]</kbd></dt><dd>Previous or next book in the library</dd>
       <dt><kbd>Esc</kbd></dt><dd>Close a panel, or go back to the library</dd>
@@ -239,7 +265,7 @@ button{cursor:pointer}
   </div></div>
 </section>
 
-<div id="drop" hidden>Drop CBZ files to add them</div>
+<div id="drop" hidden>Drop CBZ files or folders to add them</div>
 <div id="busy" hidden></div>
 <div id="toast" hidden role="status"></div>
 
@@ -308,6 +334,7 @@ function pagesOf(entries){
   return entries.filter(e=>IMG.test(e.name)&&!/(^|\/)(__MACOSX|\.)/.test(e.name)&&e.size>0)
     .sort((a,b)=>coll.compare(a.name,b.name));
 }
+const pageBlob=(src,en)=>en.blob?Promise.resolve(en.blob.type?en.blob:new Blob([en.blob],{type:mimeOf(en.name)})):extract(src,en,mimeOf(en.name));
 const mimeOf=n=>MIME[n.split('.').pop().toLowerCase()]||'application/octet-stream';
 async function comicInfo(blob,entries){
   const ci=entries.find(e=>/(^|\/)comicinfo\.xml$/i.test(e.name));
@@ -352,7 +379,7 @@ async function delBook(id){mem.delete(id);try{await tx('readwrite',s=>s.delete(i
 let saveT=0;
 function saveProgress(){if(!R.book)return;R.book.page=R.idx;R.book.last=Date.now();clearTimeout(saveT);const b=R.book;saveT=setTimeout(()=>saveBook(b),400)}
 const GKEY='koma.settings';
-const GDEF={mode:'single',dir:'ltr',fit:'contain',vw:70,cover:true,gap:false,wheel:true,taps:true,bg:'#111',bright:100};
+const GDEF={mode:'single',dir:'ltr',fit:'contain',vw:70,cover:true,gap:false,wheel:true,taps:true,bg:'#111',bright:100,contrast:100,sat:100,warm:0,gray:false,invert:false,crop:false,sharp:false};
 let G={...GDEF};
 try{Object.assign(G,JSON.parse(localStorage.getItem(GKEY)||'{}'))}catch{}
 const saveG=()=>{try{localStorage.setItem(GKEY,JSON.stringify(G))}catch{}};
@@ -370,7 +397,7 @@ function busy(msg){const b=$('busy');b.hidden=!msg;if(msg)b.textContent=msg}
 let coverUrls=[];
 async function makeCover(blob,en){
   try{
-    const img=await extract(blob,en,mimeOf(en.name));
+    const img=await pageBlob(blob,en);
     const bm=await createImageBitmap(img);
     const w=300,h=Math.round(w*bm.height/bm.width);
     const c=document.createElement('canvas');c.width=w;c.height=Math.min(h,600);
@@ -382,7 +409,53 @@ async function makeCover(blob,en){
     return await new Promise(r=>c.toBlob(r,'image/jpeg',.82));
   }catch{return null}
 }
-async function addFiles(files){
+async function collectDrop(dt){
+  const ents=[...dt.items].map(i=>i.webkitGetAsEntry?.()).filter(Boolean);
+  if(!ents.length)return [...dt.files].map(f=>({path:f.name,file:f}));
+  const out=[];
+  const walk=async(en,pre)=>{
+    if(en.isFile){const f=await new Promise((r,j)=>en.file(r,j));out.push({path:pre+f.name,file:f})}
+    else if(en.isDirectory){const rd=en.createReader();let batch;do{batch=await new Promise((r,j)=>rd.readEntries(r,j));for(const c of batch)await walk(c,pre+en.name+'/')}while(batch.length)}
+  };
+  for(const en of ents)await walk(en,'');
+  return out;
+}
+async function addItems(list){
+  const junk=p=>/(^|\/)(__MACOSX|\.)/.test(p);
+  list=list.filter(x=>!junk(x.path));
+  const arch=list.filter(x=>/\.(cbz|zip)$/i.test(x.path)).map(x=>x.file);
+  const imgs=list.filter(x=>IMG.test(x.path));
+  const groups=new Map();
+  for(const x of imgs){const k=x.path.includes('/')?x.path.split('/')[0]:'';(groups.get(k)||groups.set(k,[]).get(k)).push(x)}
+  let last=null,added=0,stored=true;
+  if(arch.length){const r=await addFiles(arch,true);if(r){last=r.last;added+=r.n;stored=r.stored}}
+  let n=0;
+  for(const [k,items] of groups){
+    const name=(k||'Loose images').replace(/[_]+/g,' ').trim();
+    busy(`Adding folder ${++n} of ${groups.size}: ${name}`);
+    try{
+      const files=items.map(x=>({name:k?x.path.slice(k.length+1):x.path,blob:x.file})).sort((a,b)=>coll.compare(a.name,b.name));
+      const size=files.reduce((a,f)=>a+f.blob.size,0),id=`dir|${name}|${files.length}|${size}`;
+      const old=await getBook(id);
+      const ciItem=list.find(x=>(k?x.path.startsWith(k+'/'):!x.path.includes('/'))&&/(^|\/)comicinfo\.xml$/i.test(x.path));
+      let meta=null;
+      if(ciItem){try{const d=new DOMParser().parseFromString(await ciItem.file.text(),'text/xml'),g=t=>d.querySelector(t)?.textContent.trim()||'';meta={title:g('Title'),series:g('Series'),number:g('Number'),manga:g('Manga')}}catch{}}
+      const coverEn=files.find(e=>/(^|\/)(cover|folder)\.[a-z]+$/i.test(e.name))||files[0];
+      const rec=old||{id,page:0,last:0,marks:[],set:null};
+      Object.assign(rec,{kind:'dir',name:meta?.series?`${meta.series} ${meta.number||''}`.trim():name,files,size,count:files.length,added:old?.added||Date.now(),meta,cover:old?.cover||await makeCover(null,coverEn)});
+      if(!rec.set&&meta?.manga==='YesAndRightToLeft')rec.set={dir:'rtl'};
+      if(!await saveBook(rec))stored=false;
+      last=rec;added++;
+    }catch(e){toast(`${name}: ${e.message}`)}
+  }
+  busy('');
+  if(!arch.length&&!groups.size)return toast('No .cbz files or images found there');
+  if(!stored)toast('Browser storage is full or blocked, so these books will be forgotten when you close the page');
+  await renderLib();
+  if(added===1&&last)openBook(last.id);
+  else if(added>1)toast(`Added ${added} books`);
+}
+async function addFiles(files,inner){
   files=[...files];
   const ok=files.filter(f=>/\.(cbz|zip)$/i.test(f.name));
   if(ok.length<files.length)toast(`Skipped ${files.length-ok.length} file(s) that are not .cbz or .zip`);
@@ -405,6 +478,7 @@ async function addFiles(files){
       last=rec;
     }catch(e){toast(`${f.name}: ${e.message}`)}
   }
+  if(inner)return {last,n:ok.length,stored};
   busy('');
   if(!stored)toast('Browser storage is full or blocked, so these books will be forgotten when you close the page');
   await renderLib();
@@ -434,7 +508,7 @@ async function renderLib(){
     ht.querySelector('p').textContent=`${recent.name} · ${recent.count} pages`;
     ht.querySelector('[data-cont]').onclick=()=>openBook(recent.id);
   }else{
-    ht.innerHTML=`<h2>Read comics and manga right in your browser</h2><p>Drop one or more .cbz files anywhere on this page. They stay on this device, and Koma remembers the page you stopped on.</p><div class="row">${btns.replace('class="btn"','class="btn pri"')}</div>`;
+    ht.innerHTML=`<h2>Read comics and manga right in your browser</h2><p>Drop .cbz files or folders of images anywhere on this page. They stay on this device, and Koma remembers the page you stopped on.</p><div class="row">${btns.replace('class="btn"','class="btn pri"')}</div>`;
   }
   ht.querySelector('[data-openf]').onclick=()=>$('file').click();
   ht.querySelector('[data-sample]').onclick=()=>document.fonts.ready.then(makeSample);
@@ -453,27 +527,29 @@ $('q').oninput=renderLib;$('sort').onchange=()=>{try{localStorage.setItem('koma.
 try{$('sort').value=localStorage.getItem('koma.sort')||'recent'}catch{}
 $('openbtn').onclick=()=>$('file').click();
 $('file').onchange=()=>{addFiles($('file').files);$('file').value=''};
+$('dirbtn').onclick=()=>$('dir').click();
+$('dir').onchange=()=>{addItems([...$('dir').files].map(f=>({path:f.webkitRelativePath||f.name,file:f})));$('dir').value=''};
 let dragN=0;
 addEventListener('dragenter',e=>{if([...e.dataTransfer.types].includes('Files')){dragN++;$('drop').hidden=false}});
 addEventListener('dragleave',()=>{if(--dragN<=0){dragN=0;$('drop').hidden=true}});
 addEventListener('dragover',e=>e.preventDefault());
-addEventListener('drop',e=>{e.preventDefault();dragN=0;$('drop').hidden=true;if(e.dataTransfer.files.length)addFiles(e.dataTransfer.files)});
+addEventListener('drop',e=>{e.preventDefault();dragN=0;$('drop').hidden=true;if(e.dataTransfer.items?.length||e.dataTransfer.files.length)collectDrop(e.dataTransfer).then(addItems)});
 
 /* ---------- reader state ---------- */
 const R={book:null,blob:null,pages:[],idx:0,set:null,zoom:1,cur:[],spreads:[],wide:[],dims:[],cache:new Map(),tok:0};
-const stage=$('stage'),sheet=$('sheet'),strip=$('strip'),reader=$('reader');
+const stage=$('stage'),sheet=$('sheet'),rotbox=$('rotbox'),strip=$('strip'),reader=$('reader');
 const S=()=>R.set;
 
 async function openBook(id,page){
   const b=await getBook(id);if(!b)return toast('That book is no longer in the library');
   busy('Opening…');
   try{
-    const ents=await readZip(b.file);
-    R.pages=pagesOf(ents);
+    if(b.kind==='dir')R.pages=[...b.files].sort((x,y)=>coll.compare(x.name,y.name));
+    else R.pages=pagesOf(await readZip(b.file));
   }catch(e){busy('');return toast(e.message)}
   busy('');
   await closeBook(true);
-  R.book=b;R.endShown=0;R.blob=b.file;R.wide=[];R.dims=[];R.zoom=1;
+  R.book=b;R.endShown=0;R.blob=b.file;R.wide=[];R.dims=[];R.zoom=1;R.rot=0;R.flip=false;
   R.set={...G,...(b.set||{})};
   R.idx=Math.max(0,Math.min(page??b.page??0,R.pages.length-1));
   b.last=Date.now();b.marks=b.marks||[];saveProgress();
@@ -489,7 +565,7 @@ async function closeBook(keep){
   for(const c of R.cache.values())c.url&&URL.revokeObjectURL(c.url);
   R.cache.clear();R.tok++;thumbIO?.disconnect();vIO?.disconnect();
   sheet.innerHTML='';strip.innerHTML='';$('thumbs').innerHTML='';
-  for(const id of['pset','pthumb','help','endc'])$(id).hidden=true;
+  for(const id of['pset','pthumb','pimg','help','endc'])$(id).hidden=true;
   if(!keep){R.book=null;reader.hidden=true;$('lib').hidden=false;renderLib();if(document.fullscreenElement)document.exitFullscreen().catch(()=>{})}
 }
 
@@ -501,16 +577,33 @@ function getPage(i){
   c={};const blob=R.blob,en=R.pages[i];
   c.p=(async()=>{
     let url=ERRIMG,err=false;
-    try{const b=await extract(blob,en,mimeOf(en.name));url=c.url=URL.createObjectURL(b)}catch{err=true}
+    try{const b=await pageBlob(blob,en);url=c.url=URL.createObjectURL(b)}catch{err=true}
     const img=new Image();img.src=url;
     try{await img.decode()}catch{if(c.url){URL.revokeObjectURL(c.url);c.url=null}img.src=url=ERRIMG;await img.decode().catch(()=>{});err=true}
-    const d={i,url,w:img.naturalWidth||800,h:img.naturalHeight||1200,err};
+    let w=img.naturalWidth||800,h=img.naturalHeight||1200;
+    if(S().crop&&!err){try{const bx=cropBox(img);if(bx){const cv=document.createElement('canvas');cv.width=bx.w;cv.height=bx.h;cv.getContext('2d').drawImage(img,bx.x,bx.y,bx.w,bx.h,0,0,bx.w,bx.h);
+      const b2=await new Promise(r=>cv.toBlob(r,'image/jpeg',.93));if(b2){URL.revokeObjectURL(c.url);url=c.url=URL.createObjectURL(b2);w=bx.w;h=bx.h}}}catch{}}
+    const d={i,url,w,h,err};
     R.dims[i]=d;R.wide[i]=d.w>d.h*1.05;
     return d;
   })();
   R.cache.set(i,c);
   if(R.cache.size>40){for(const [k,v] of R.cache){if(R.cache.size<=40)break;if(Math.abs(k-R.idx)>8&&v.url&&!inStrip(k)){URL.revokeObjectURL(v.url);R.cache.delete(k)}}}
   return c.p;
+}
+function cropBox(img){
+  const W=img.naturalWidth,H=img.naturalHeight,sc=Math.min(1,260/Math.max(W,H)),w=Math.max(1,Math.round(W*sc)),h=Math.max(1,Math.round(H*sc));
+  const cv=document.createElement('canvas');cv.width=w;cv.height=h;const x=cv.getContext('2d',{willReadFrequently:true});x.drawImage(img,0,0,w,h);
+  const d=x.getImageData(0,0,w,h).data,bg=[d[0],d[1],d[2]];
+  const diff=(i)=>Math.abs(d[i]-bg[0])+Math.abs(d[i+1]-bg[1])+Math.abs(d[i+2]-bg[2])>60;
+  const rowHas=y=>{let n=0;for(let i=0;i<w;i++)if(diff((y*w+i)*4))n++;return n>w*.01};
+  const colHas=c=>{let n=0;for(let y=0;y<h;y++)if(diff((y*w+c)*4))n++;return n>h*.01};
+  let t=0,b=h-1,l=0,r=w-1;
+  while(t<b&&!rowHas(t))t++;while(b>t&&!rowHas(b))b--;while(l<r&&!colHas(l))l++;while(r>l&&!colHas(r))r--;
+  const pad=2;t=Math.max(0,t-pad);l=Math.max(0,l-pad);b=Math.min(h-1,b+pad);r=Math.min(w-1,r+pad);
+  const cw=r-l+1,ch=b-t+1;
+  if(cw*ch>w*h*.96||cw<w*.3||ch<h*.3)return null;
+  return {x:Math.round(l/sc),y:Math.round(t/sc),w:Math.round(cw/sc),h:Math.round(ch/sc)};
 }
 const inStrip=k=>S()?.mode==='vert'&&strip.children[k]?.querySelector('img');
 
@@ -533,7 +626,7 @@ function applySet(first){
   reader.style.setProperty('--rbg',s.bg);
   reader.classList.toggle('gap',s.gap);
   reader.classList.toggle('vert',s.mode==='vert');
-  stage.style.filter=s.bright!==100?`brightness(${s.bright/100})`:'';
+  applyFilter();
   $('slider').style.direction=s.dir==='rtl'?'rtl':'ltr';
   $('bot').style.flexDirection='';
   // prev/next buttons swap for rtl so arrows point the way the page goes
@@ -542,7 +635,7 @@ function applySet(first){
   else{pv.setAttribute('aria-label','Previous page');nx.setAttribute('aria-label','Next page')}
   document.querySelectorAll('#pset .seg').forEach(g=>g.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(s[g.dataset.k]===b.dataset.v))));
   $('cover').checked=s.cover;$('gap').checked=s.gap;$('wheel').checked=s.wheel;$('taps').checked=s.taps;
-  $('vw').value=s.vw;$('vwv').textContent=s.vw+'%';$('bright').value=s.bright;$('brv').textContent=s.bright+'%';
+  $('vw').value=s.vw;$('vwv').textContent=s.vw+'%';syncImg();
   $('fitf').hidden=s.mode==='vert';$('vwf').hidden=s.mode!=='vert';
   setMode(first);
 }
@@ -550,12 +643,12 @@ let curMode=null;
 function setMode(force){
   const s=S(),idx=R.idx;
   if(s.mode==='vert'){
-    sheet.hidden=true;strip.hidden=false;
+    rotbox.hidden=true;strip.hidden=false;
     if(curMode!=='vert'||force||!strip.children.length)buildStrip();
     layoutStrip();
     requestAnimationFrame(()=>jump(idx,true));
   }else{
-    vIO?.disconnect();strip.hidden=true;strip.innerHTML='';sheet.hidden=false;
+    vIO?.disconnect();strip.hidden=true;strip.innerHTML='';rotbox.hidden=false;
     buildSpreads();render();
   }
   curMode=s.mode;
@@ -572,17 +665,59 @@ function setOpt(k,v){
   applySet0();
   if(k==='vw')layoutStrip();
   if(k==='gap')s.mode==='vert'?layoutStrip():layout();
+  if(IMGK.includes(k)){applyFilter();syncImg()}
 }
 function applySet0(){ // update visuals only, without rebuilding the layout
-  const s=S();reader.style.setProperty('--rbg',s.bg);reader.classList.toggle('gap',s.gap);stage.style.filter=s.bright!==100?`brightness(${s.bright/100})`:'';
+  const s=S();reader.style.setProperty('--rbg',s.bg);reader.classList.toggle('gap',s.gap);applyFilter();
   $('slider').style.direction=s.dir==='rtl'?'rtl':'ltr';
   document.querySelectorAll('#pset .seg').forEach(g=>g.querySelectorAll('button').forEach(b=>b.setAttribute('aria-pressed',String(s[g.dataset.k]===b.dataset.v))));
-  $('vwv').textContent=s.vw+'%';$('brv').textContent=s.bright+'%';updLabel();
+  $('vwv').textContent=s.vw+'%';syncImg();updLabel();
 }
 document.querySelectorAll('#pset .seg').forEach(g=>g.addEventListener('click',e=>{const b=e.target.closest('button');if(b)setOpt(g.dataset.k,b.dataset.v)}));
 for(const k of['cover','gap','wheel','taps'])$(k).onchange=()=>setOpt(k,$(k).checked);
 $('vw').oninput=()=>setOpt('vw',+$('vw').value);
-$('bright').oninput=()=>setOpt('bright',+$('bright').value);
+const IMGK=['bright','contrast','sat','warm','gray','invert','crop','sharp'];
+const PRESETS={orig:{bright:100,contrast:100,sat:100,warm:0,gray:false,invert:false,sharp:false},crisp:{bright:105,contrast:135,sat:100,warm:0,gray:true,invert:false,sharp:true},paper:{bright:95,contrast:105,sat:90,warm:35,gray:false,invert:false,sharp:false},night:{bright:85,contrast:100,sat:80,warm:20,gray:false,invert:true,sharp:false},vivid:{bright:102,contrast:115,sat:140,warm:0,gray:false,invert:false,sharp:false}};
+function filt(s,css=true){
+  return [s.bright!==100&&`brightness(${s.bright/100})`,s.contrast!==100&&`contrast(${s.contrast/100})`,s.sat!==100&&`saturate(${s.sat/100})`,s.warm&&`sepia(${s.warm/100})`,s.gray&&'grayscale(1)',s.invert&&'invert(1) hue-rotate(180deg)',css&&s.sharp&&'url(#shp)'].filter(Boolean).join(' ');
+}
+function applyFilter(){const f=filt(S());sheet.style.filter=f;strip.style.filter=f}
+function syncImg(){
+  const s=S();
+  for(const [k,v] of [['bright','brv'],['contrast','cov'],['sat','sav'],['warm','wav']]){$(k).value=s[k];$(v).textContent=s[k]+'%'}
+  for(const k of['gray','invert','crop','sharp'])$(k).checked=s[k];
+  const p=Object.keys(PRESETS).find(n=>Object.entries(PRESETS[n]).every(([k,v])=>s[k]===v));
+  document.querySelectorAll('#presets button').forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.p===p)));
+  $('rotf').hidden=s.mode==='vert';
+}
+for(const k of['bright','contrast','sat','warm'])$(k).oninput=()=>setOpt(k,+$(k).value);
+for(const k of['gray','invert','sharp'])$(k).onchange=()=>setOpt(k,$(k).checked);
+$('crop').onchange=()=>{setOpt('crop',$('crop').checked);recache()};
+$('presets').onclick=e=>{const b=e.target.closest('button');if(!b)return;Object.assign(S(),PRESETS[b.dataset.p]);Object.assign(G,PRESETS[b.dataset.p]);saveG();applyFilter();syncImg()};
+$('imgreset').onclick=()=>{const c=S().crop;Object.assign(S(),PRESETS.orig,{crop:false});Object.assign(G,PRESETS.orig,{crop:false});saveG();R.rot=0;R.flip=false;applyFilter();syncImg();if(c)recache();else layout()};
+function recache(){
+  for(const c of R.cache.values())c.url&&URL.revokeObjectURL(c.url);
+  R.cache.clear();R.dims=[];R.wide=[];setMode(true);
+}
+function rotate(d){if(S().mode==='vert')return toast('Rotation works in single and two-page layouts');R.rot=((R.rot||0)+d+4)%4;layout()}
+$('rotl').onclick=()=>rotate(-1);$('rotr').onclick=()=>rotate(1);
+$('flip').onclick=()=>{R.flip=!R.flip;layout()};
+$('savepg').onclick=async()=>{
+  let framed=true;try{framed=window.self!==window.top}catch{}
+  if(framed)return toast('Saving is blocked inside this preview. Open the GitHub Pages site to save pages.');
+  try{
+    const d=await getPage(R.idx),img=new Image();img.src=d.url;await img.decode();
+    const rot=S().mode==='vert'?0:(R.rot||0),odd=rot%2;
+    const cv=document.createElement('canvas');cv.width=odd?d.h:d.w;cv.height=odd?d.w:d.h;
+    const x=cv.getContext('2d');x.filter=filt(S(),false)||'none';
+    x.translate(cv.width/2,cv.height/2);x.rotate(rot*Math.PI/2);if(R.flip&&S().mode!=='vert')x.scale(-1,1);x.drawImage(img,-d.w/2,-d.h/2);
+    const b=await new Promise(r=>cv.toBlob(r,'image/png'));
+    const a=document.createElement('a');a.href=URL.createObjectURL(b);
+    a.download=`${R.book.name} - page ${R.idx+1}.png`.replace(/[\\/:*?"<>|]+/g,'_');
+    document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+    toast(`Saved page ${R.idx+1}`);
+  }catch{toast('Could not save this page')}
+};
 
 /* ---------- paged rendering ---------- */
 async function render(){
@@ -615,13 +750,18 @@ async function render(){
 function base(){
   const W=stage.clientWidth,H=stage.clientHeight,f=S().fit,c=R.cur;
   const h0=Math.max(...c.map(p=>p.h)),ws=c.map(p=>p.w*h0/p.h),tw=ws.reduce((a,b)=>a+b,0)+(S().gap?4*(c.length-1):0);
-  const s=f==='width'?W/tw:f==='height'?H/h0:f==='orig'?1:Math.min(W/tw,H/h0);
+  const odd=(R.rot||0)%2,bw=odd?h0:tw,bh=odd?tw:h0;
+  const s=f==='width'?W/bw:f==='height'?H/bh:f==='orig'?1:Math.min(W/bw,H/bh);
   return {s,h0,ws};
 }
 function layout(keepCenter){
   if(!R.cur.length||S().mode==='vert')return;
   const {s,h0,ws}=base(),k=s*R.zoom;
-  [...sheet.children].forEach((im,j)=>{im.style.width=ws[j]*k+'px';im.style.height=h0*k+'px'});
+  let sw=0;[...sheet.children].forEach((im,j)=>{im.style.width=ws[j]*k+'px';im.style.height=h0*k+'px';sw+=ws[j]*k});
+  sw+=S().gap?4*(R.cur.length-1):0;const sh=h0*k,rot=R.rot||0,odd=rot%2;
+  rotbox.style.width=(odd?sh:sw)+'px';rotbox.style.height=(odd?sw:sh)+'px';
+  const tr=[`translate(${sw}px,0) rotate(0deg)`,`translate(${sh}px,0) rotate(90deg)`,`translate(${sw}px,${sh}px) rotate(180deg)`,`translate(0,${sw}px) rotate(270deg)`][rot].replace(/^translate\([^)]*\) rotate\(0deg\)$/,'');
+  sheet.style.transform=(tr+(R.flip?` translate(${sw}px,0) scale(-1,1)`:'')).trim()||'none';
   $('zl').textContent=Math.round(R.zoom*100)+'%';
 }
 function setZoom(z,cx,cy){
@@ -631,10 +771,10 @@ function setZoom(z,cx,cy){
     R.zoom=z;layoutStrip();stage.scrollTop=fy*stage.scrollHeight-(cy??stage.clientHeight/2);return;
   }
   const r=stage.getBoundingClientRect();cx=cx??r.width/2;cy=cy??r.height/2;
-  const sr=sheet.getBoundingClientRect();
+  const sr=rotbox.getBoundingClientRect();
   const fx=(cx+r.left-sr.left)/sr.width,fy=(cy+r.top-sr.top)/sr.height;
   R.zoom=z;layout();
-  const nr=sheet.getBoundingClientRect();
+  const nr=rotbox.getBoundingClientRect();
   stage.scrollLeft+=nr.left+fx*nr.width-(r.left+cx);
   stage.scrollTop+=nr.top+fy*nr.height-(r.top+cy);
 }
@@ -712,7 +852,7 @@ stage.addEventListener('scroll',()=>{
 /* ---------- input ---------- */
 let uiT=0;
 function pokeUI(){reader.classList.remove('hideui');clearTimeout(uiT);uiT=setTimeout(()=>{if(panelsOpen())return;reader.classList.add('hideui')},2600)}
-const panelsOpen=()=>!$('pset').hidden||!$('pthumb').hidden||!$('help').hidden||!$('endc').hidden;
+const panelsOpen=()=>!$('pimg').hidden||!$('pset').hidden||!$('pthumb').hidden||!$('help').hidden||!$('endc').hidden;
 reader.addEventListener('mousemove',e=>{if(e.movementX||e.movementY)pokeUI()});
 function toggleUI(){if(reader.classList.contains('hideui'))pokeUI();else{clearTimeout(uiT);reader.classList.add('hideui')}}
 
@@ -783,7 +923,7 @@ addEventListener('keydown',e=>{
   if(e.target.matches('input[type=range],input[type=search],select')&&!['Escape'].includes(e.key))return;
   if(e.ctrlKey||e.metaKey){if(['=','+','-','0'].includes(e.key)){e.preventDefault();e.key==='0'?setZoom(1):setZoom(R.zoom*(e.key==='-'?1/1.25:1.25))}return}
   const k=e.key;let h=true;
-  if(k==='Escape'){if(!$('help').hidden)$('help').hidden=true;else if(!$('endc').hidden)$('endc').hidden=true;else if(!$('pset').hidden||!$('pthumb').hidden){$('pset').hidden=$('pthumb').hidden=true}else closeBook()}
+  if(k==='Escape'){if(!$('help').hidden)$('help').hidden=true;else if(!$('endc').hidden)$('endc').hidden=true;else if(!$('pset').hidden||!$('pthumb').hidden||!$('pimg').hidden){$('pset').hidden=$('pthumb').hidden=$('pimg').hidden=true}else closeBook()}
   else if(!$('help').hidden&&k!=='?'){$('help').hidden=true}
   else if(k==='ArrowRight')S().mode==='vert'?screenStep(true):go(dirStep(1));
   else if(k==='ArrowLeft')S().mode==='vert'?screenStep(false):go(dirStep(-1));
@@ -797,6 +937,9 @@ addEventListener('keydown',e=>{
   else if(k==='d'||k==='D'){setOpt('dir',S().dir==='rtl'?'ltr':'rtl');toast(S().dir==='rtl'?'Reading right to left':'Reading left to right')}
   else if(k==='w'||k==='W'){if(S().mode!=='vert'){const f=['contain','width','height','orig'];setOpt('fit',f[(f.indexOf(S().fit)+1)%4]);toast(`Fit: ${{contain:'screen',width:'width',height:'height',orig:'original size'}[S().fit]}`)}}
   else if(k==='b'||k==='B')toggleMark();
+  else if(k==='e'||k==='E')openPanel('pimg');
+  else if(k==='r')rotate(1);else if(k==='R')rotate(-1);
+  else if(k==='i'||k==='I')setOpt('invert',!S().invert);
   else if(k==='t'||k==='T')openPanel('pthumb');else if(k==='s'||k==='S')openPanel('pset');
   else if(k==='?')$('help').hidden=!$('help').hidden;
   else if(k===']'||k==='['){const nb=nextBook(k===']'?1:-1);nb?openBook(nb.id):toast(k===']'?'This is the last book in your library':'This is the first book in your library')}
@@ -813,13 +956,13 @@ function toggleMark(){
   saveProgress();updLabel();if(!$('pthumb').hidden)renderThumbs();
 }
 function openPanel(id){
-  const p=$(id),other=id==='pset'?'pthumb':'pset';
-  $(other).hidden=true;p.hidden=!p.hidden;
+  const p=$(id);
+  for(const o of['pset','pthumb','pimg'])if(o!==id)$(o).hidden=true;p.hidden=!p.hidden;
   if(!p.hidden){if(id==='pthumb')renderThumbs();pokeUI();p.querySelector('button,input')?.focus()}else stage.focus({preventScroll:true});
 }
 document.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>{b.closest('.panel').hidden=true;stage.focus({preventScroll:true})});
 $('back').onclick=()=>closeBook();
-$('setb').onclick=()=>openPanel('pset');$('thb').onclick=()=>openPanel('pthumb');
+$('setb').onclick=()=>openPanel('pset');$('imgb').onclick=()=>openPanel('pimg');$('thb').onclick=()=>openPanel('pthumb');
 $('bmk').onclick=toggleMark;$('fsb').onclick=fullscreen;
 $('helpb').onclick=()=>$('help').hidden=false;$('helpx').onclick=()=>$('help').hidden=true;
 $('prevb').onclick=()=>S().mode==='vert'?jump(R.idx+(S().dir==='rtl'?1:-1)):go(dirStep(-1));
@@ -839,7 +982,7 @@ function renderThumbs(){
   const blob=R.blob;
   thumbIO=new IntersectionObserver(es=>{for(const e of es){if(!e.isIntersecting)continue;thumbIO.unobserve(e.target);
     const i=+e.target.dataset.i,cv=e.target.querySelector('canvas');
-    extract(blob,R.pages[i],mimeOf(R.pages[i].name)).then(b=>createImageBitmap(b)).then(bm=>{
+    pageBlob(blob,R.pages[i]).then(b=>createImageBitmap(b)).then(bm=>{
       const w=160,h=Math.round(160*bm.height/bm.width);cv.width=w;cv.height=h;cv.getContext('2d').drawImage(bm,0,0,w,h);bm.close?.()}).catch(()=>{});
   }},{root:$('pthumb').querySelector('.body'),rootMargin:'400px'});
   document.querySelectorAll('#thumbs .th').forEach(t=>thumbIO.observe(t));
@@ -937,7 +1080,7 @@ async function start(d){
   if(d?.id)openBook(d.id,d.page);
 }
 hot?.ready?hot.ready(start):start(hot?.data??{});
-window.__koma={R,addFiles,openBook,go,setOpt,readZip};
+window.__koma={R,addFiles,addItems,openBook,go,setOpt,readZip};
 }
 </script>
 </body>
