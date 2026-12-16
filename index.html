@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Koma CBZ reader</title>
-<meta name="claude:search" content="A comic and manga reader for CBZ and ZIP files and image folders that runs in the browser. Drop archives or folders onto a library shelf, then read them page by page, as two-page spreads, or as a continuous vertical webtoon strip, left to right or right to left. It has fit and zoom controls, image adjustments like brightness, contrast, invert and margin trimming, thumbnails, bookmarks, keyboard and swipe navigation, and remembers where you stopped. Black and white ink look with a red accent, like a manga e-reader.">
+<meta name="claude:search" content="A comic and manga reader for CBZ and ZIP files and image folders that runs in the browser. Drop archives or folders onto a library shelf, then read them page by page, as two-page spreads, or as a continuous vertical webtoon strip, left to right or right to left. It has fit and zoom controls, image adjustments like brightness, contrast, invert and margin trimming, thumbnails, bookmarks, library editing with tags, series, favorites and custom covers, keyboard and swipe navigation, and remembers where you stopped. Black and white ink look with a red accent, like a manga e-reader.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Zen+Kaku+Gothic+New:wght@400;500;700&display=swap" rel="stylesheet">
 <style>
@@ -65,6 +65,44 @@ button{cursor:pointer}
 .card .cf .btn{min-height:40px;border-color:#fff;background:transparent;color:#fff;justify-content:center}
 .card .cf .btn.pri{background:var(--red);border-color:var(--red)}
 .empty{grid-column:1/-1;color:var(--mute);border:2.5px dashed var(--line);border-radius:12px;padding:40px 20px;text-align:center}
+#ltools{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:0 0 20px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;flex:1}
+.chips button{min-height:40px;padding:0 14px;border-radius:999px;border:2px solid var(--line);background:var(--bg);font-weight:500;font-size:15px}
+.chips button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--bg);font-weight:700}
+.card .fav{position:absolute;top:6px;left:6px;width:30px;height:30px;border-radius:50%;background:#fff;display:grid;place-items:center;color:var(--red);font-size:18px;box-shadow:0 1px 4px #0005}
+.card .ck{position:absolute;top:6px;right:6px;width:30px;height:30px;border-radius:50%;border:2.5px solid #fff;background:#0006;box-shadow:0 1px 4px #0005}
+.card.sel .ck{background:var(--red);border-color:var(--red)}
+.card.sel .ck::after{content:"";position:absolute;left:8px;top:3px;width:7px;height:13px;border:solid #fff;border-width:0 3px 3px 0;transform:rotate(45deg)}
+.card.sel .open{outline:4px solid var(--red);outline-offset:2px}
+.card .sub{font-size:14px;color:var(--mute);margin-top:-6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#bulk{position:sticky;bottom:0;z-index:20;display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:12px max(4vw,16px);background:var(--ink);color:var(--bg)}
+#bulk .btn{min-height:40px;border-color:var(--bg);background:transparent;color:var(--bg);font-size:15px}
+#bulk .btn.pri{background:var(--red);border-color:var(--red);color:#fff}
+#bulk input{min-height:40px;border-radius:999px;border:0;padding:0 14px;width:140px;font-size:16px;background:var(--bg);color:var(--ink)}
+#bulkn{font-weight:700;margin-right:auto}
+dialog#ed{border:3px solid var(--ink);border-radius:14px;padding:0;width:min(620px,calc(100% - 24px));max-height:calc(100% - 24px);background:var(--bg);color:var(--ink);box-shadow:10px 10px 0 var(--red)}
+dialog#ed::backdrop{background:#000a}
+#ed form{display:flex;flex-direction:column;max-height:calc(100vh - 30px)}
+#ed header{display:flex;align-items:center;justify-content:space-between;padding:16px 20px;border-bottom:2px solid var(--line)}
+#ed h4{margin:0;font:22px/1.1 var(--disp)}
+#ed .body{overflow:auto;padding:18px 20px;display:grid;grid-template-columns:150px minmax(0,1fr);gap:20px}
+#ed .cov img{width:100%;aspect-ratio:2/3;object-fit:cover;border:2.5px solid var(--ink);background:var(--card);display:block}
+#ed .cov .btn{min-height:40px;width:100%;justify-content:center;margin-top:8px;font-size:15px;padding:0 10px}
+#ed .cov .pn{display:flex;gap:6px;margin-top:10px;align-items:center;font-size:14px}
+#ed .cov .pn input{width:64px}
+#ed .fs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 14px}
+#ed .fs .w{grid-column:1/-1}
+#ed label{display:block;font-weight:700;font-size:14px;margin-bottom:4px}
+#ed input:not([type=checkbox]),#ed select{width:100%;min-height:44px;border:2px solid var(--line);border-radius:10px;padding:0 12px;background:var(--bg);font-size:16px}
+#ed .chk{display:flex;gap:10px;align-items:center;font-weight:700;min-height:44px}
+#ed .chk input{width:22px;height:22px;accent-color:var(--red)}
+#ed .prog{display:flex;flex-wrap:wrap;gap:8px;align-items:end}
+#ed .prog>div{width:110px}
+#ed .prog .btn{min-height:44px;font-size:15px}
+#ed footer{display:flex;flex-wrap:wrap;gap:10px;padding:14px 20px;border-top:2px solid var(--line);align-items:center}
+#ed footer .sp{flex:1}
+#ed .danger{border-color:var(--red);color:var(--red)}
+@media(max-width:560px){#ed .body{grid-template-columns:minmax(0,1fr)}#ed .cov{width:150px}#ed .fs{grid-template-columns:minmax(0,1fr)}}
 #lfoot{padding:16px max(4vw,16px);border-top:1px solid var(--line);color:var(--mute);font-size:14px}
 #drop{position:fixed;inset:0;z-index:50;background:#e60033e6;color:#fff;display:grid;place-items:center;font:clamp(28px,5vw,48px)/1.1 var(--disp);text-align:center;padding:20px;pointer-events:none}
 #busy{position:fixed;inset:auto 50% 24px auto;transform:translateX(50%);z-index:60;background:#111;color:#fff;padding:10px 20px;border-radius:999px;font-weight:700}
@@ -155,6 +193,8 @@ button{cursor:pointer}
       <option value="recent">Recently read</option>
       <option value="title">Title</option>
       <option value="added">Recently added</option>
+      <option value="series">Series and volume</option>
+      <option value="progress">Progress</option>
     </select>
     <button class="btn" id="dirbtn" type="button">Open folder</button>
     <button class="btn pri" id="openbtn" type="button">Open CBZ files</button>
@@ -167,9 +207,33 @@ button{cursor:pointer}
   </section>
   <section id="shelfwrap">
     <h3>Library <small id="count"></small></h3>
+    <div id="ltools"><div class="chips" id="chips" role="group" aria-label="Filter library"></div><button class="btn" id="selbtn" type="button">Select</button></div>
     <div id="shelf"></div>
   </section>
-  <footer id="lfoot">Open .cbz files or a folder of images (each folder becomes a book, with subfolders read as chapters in order). Files are read on this device and kept in this browser's storage. Nothing is uploaded. Press ? while reading for shortcuts.</footer>
+  <div id="bulk" hidden><span id="bulkn"></span><button class="btn" type="button" data-b="all">Select all</button><button class="btn" type="button" data-b="read">Mark finished</button><button class="btn" type="button" data-b="unread">Mark unread</button><button class="btn" type="button" data-b="fav">Favorite</button><button class="btn" type="button" data-b="unfav">Unfavorite</button><input id="bulktag" placeholder="Tag name" aria-label="Tag to add"><button class="btn" type="button" data-b="tag">Add tag</button><button class="btn" type="button" data-b="untag">Remove tag</button><button class="btn pri" type="button" data-b="del">Delete</button><button class="btn" type="button" data-b="done">Done</button></div>
+  <dialog id="ed" aria-label="Edit book"><form method="dialog" id="edf">
+    <header><h4>Edit book</h4><button class="ib" type="button" id="edx" aria-label="Close" style="color:inherit"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button></header>
+    <div class="body">
+      <div class="cov"><img id="edimg" alt="Cover">
+        <div class="pn"><span>Page</span><input id="edcp" type="number" min="1" aria-label="Page to use as cover"></div>
+        <button class="btn" type="button" id="edcpb">Use page as cover</button>
+        <button class="btn" type="button" id="edup">Upload cover</button><input id="edupf" type="file" accept="image/*" hidden>
+      </div>
+      <div class="fs">
+        <div class="w"><label for="edt">Title</label><input id="edt" required></div>
+        <div><label for="eds">Series</label><input id="eds" list="serlist"><datalist id="serlist"></datalist></div>
+        <div><label for="edv">Volume or chapter</label><input id="edv"></div>
+        <div class="w"><label for="eda">Author</label><input id="eda"></div>
+        <div class="w"><label for="edg">Tags, separated by commas</label><input id="edg" placeholder="action, favorites, to read"></div>
+        <div><label for="edd">Reading direction</label><select id="edd"><option value="">Use my default</option><option value="ltr">Left to right</option><option value="rtl">Right to left (manga)</option></select></div>
+        <div><label for="edm">Layout</label><select id="edm"><option value="">Use my default</option><option value="single">Single page</option><option value="double">Two-page</option><option value="vert">Vertical strip</option></select></div>
+        <div class="w"><label class="chk"><input type="checkbox" id="edfav"> Favorite</label></div>
+        <div class="w prog"><div><label for="edp">Current page</label><input id="edp" type="number" min="1"></div><button class="btn" type="button" id="edun">Mark unread</button><button class="btn" type="button" id="edfin">Mark finished</button></div>
+      </div>
+    </div>
+    <footer><button class="btn danger" type="button" id="eddel">Delete book</button><span class="sp"></span><button class="btn" type="button" id="edcancel">Cancel</button><button class="btn pri" type="submit" id="edsave">Save</button></footer>
+  </form></dialog>
+  <footer id="lfoot">Open .cbz files or a folder of images (each folder becomes a book, with subfolders read as chapters in order). Files are read on this device and kept in this browser's storage. Nothing is uploaded. Use ⋯ on a book to edit its details or cover, or Select to change many at once. Press ? while reading for shortcuts.</footer>
 </main>
 
 <section id="reader" hidden aria-label="Reader">
@@ -442,7 +506,7 @@ async function addItems(list){
       if(ciItem){try{const d=new DOMParser().parseFromString(await ciItem.file.text(),'text/xml'),g=t=>d.querySelector(t)?.textContent.trim()||'';meta={title:g('Title'),series:g('Series'),number:g('Number'),manga:g('Manga')}}catch{}}
       const coverEn=files.find(e=>/(^|\/)(cover|folder)\.[a-z]+$/i.test(e.name))||files[0];
       const rec=old||{id,page:0,last:0,marks:[],set:null};
-      Object.assign(rec,{kind:'dir',name:meta?.series?`${meta.series} ${meta.number||''}`.trim():name,files,size,count:files.length,added:old?.added||Date.now(),meta,cover:old?.cover||await makeCover(null,coverEn)});
+      Object.assign(rec,{kind:'dir',name:rec.edited?rec.name:meta?.series?`${meta.series} ${meta.number||''}`.trim():name,files,size,count:files.length,added:old?.added||Date.now(),meta,cover:old?.cover||await makeCover(null,coverEn)});
       if(!rec.set&&meta?.manga==='YesAndRightToLeft')rec.set={dir:'rtl'};
       if(!await saveBook(rec))stored=false;
       last=rec;added++;
@@ -471,8 +535,9 @@ async function addFiles(files,inner){
       const coverEn=pages.find(e=>/(^|\/)(cover|folder)\.[a-z]+$/i.test(e.name))||pages[0];
       const name=f.name.replace(/\.(cbz|zip)$/i,'').replace(/[_]+/g,' ').trim();
       const rec=old||{id,page:0,last:0,marks:[],set:null};
-      Object.assign(rec,{name:meta?.title&&meta.series?`${meta.series} ${meta.number||''}`.trim()+` · ${meta.title}`:(meta?.series?`${meta.series} ${meta.number||''}`.trim():name),
+      Object.assign(rec,{name:rec.edited?rec.name:meta?.title&&meta.series?`${meta.series} ${meta.number||''}`.trim()+` · ${meta.title}`:(meta?.series?`${meta.series} ${meta.number||''}`.trim():name),
         file:f,size:f.size,count:pages.length,added:old?.added||Date.now(),meta,cover:old?.cover||await makeCover(f,coverEn)});
+      if(!old&&meta){rec.series=meta.series||'';rec.vol=meta.number||'';rec.author=meta.writer||''}
       if(!rec.set&&meta?.manga==='YesAndRightToLeft')rec.set={dir:'rtl'};
       if(!await saveBook(rec))stored=false;
       last=rec;
@@ -489,16 +554,32 @@ async function renderLib(){
   coverUrls.forEach(URL.revokeObjectURL);coverUrls=[];
   libList=await allBooks();
   const q=$('q').value.trim().toLowerCase(),sort=$('sort').value;
-  let list=libList.filter(b=>!q||b.name.toLowerCase().includes(q));
-  list.sort(sort==='title'?(a,b)=>coll.compare(a.name,b.name):sort==='added'?(a,b)=>b.added-a.added:(a,b)=>(b.last||0)-(a.last||0)||b.added-a.added);
+  const st=b=>!b.last?'unread':b.page>=b.count-1?'finished':'reading';
+  const tags=[...new Set(libList.flatMap(b=>b.tags||[]))].sort(coll.compare);
+  const chips=[['all','All'],['reading','Reading'],['unread','Unread'],['finished','Finished'],['fav','Favorites'],...tags.map(t=>['#'+t,'#'+t])];
+  if(!chips.some(c=>c[0]===libFilter))libFilter='all';
+  $('chips').innerHTML=libList.length?chips.map(([k,l])=>`<button type="button" data-f="${esc(k)}" aria-pressed="${k===libFilter}">${esc(l)}</button>`).join(''):'';
+  $('selbtn').hidden=!libList.length;
+  $('serlist').innerHTML=[...new Set(libList.map(b=>b.series).filter(Boolean))].map(x=>`<option value="${esc(x)}">`).join('');
+  let list=libList.filter(b=>{
+    if(q&&![b.name,b.series,b.author,...(b.tags||[])].join(' ').toLowerCase().includes(q))return false;
+    if(libFilter==='fav')return b.fav;
+    if(libFilter.startsWith('#'))return (b.tags||[]).includes(libFilter.slice(1));
+    return libFilter==='all'||st(b)===libFilter;
+  });
+  const pr=b=>b.last?((b.page||0)+1)/b.count:0;
+  list.sort(sort==='title'?(a,b)=>coll.compare(a.name,b.name):sort==='added'?(a,b)=>b.added-a.added:
+    sort==='series'?(a,b)=>coll.compare(a.series||a.name,b.series||b.name)||coll.compare(a.vol||'',b.vol||'')||coll.compare(a.name,b.name):
+    sort==='progress'?(a,b)=>pr(b)-pr(a):(a,b)=>(b.last||0)-(a.last||0)||b.added-a.added);
   const cu=b=>{if(!b.cover)return '';const u=URL.createObjectURL(b.cover);coverUrls.push(u);return u};
   $('count').textContent=libList.length?`${libList.length} book${libList.length>1?'s':''}`:'';
   $('shelf').innerHTML=list.length?list.map(b=>{
     const pct=b.count?Math.round(((b.page||0)+1)/b.count*100):0,u=cu(b);
     const st=!b.last?'New':(b.page>=b.count-1?'Finished':`Page ${b.page+1} of ${b.count}`);
-    return `<div class="card" data-id="${esc(b.id)}"><button class="open" type="button" aria-label="Read ${esc(b.name)}">${u?`<img src="${u}" alt="">`:''}${b.last?`<span class="bar"><i style="width:${pct}%"></i></span>`:''}</button>
-      <div class="t">${esc(b.name)}</div><div class="m"><span>${st}</span><button class="del" type="button" aria-label="Remove ${esc(b.name)}" title="Remove from library">×</button></div></div>`;
-  }).join(''):`<div class="empty">${libList.length?'No books match your search.':'Your library is empty. Open a .cbz file, or try the sample book to see how it works.'}</div>`;
+    const sub=[b.series&&b.vol?`${b.series} · ${b.vol}`:b.series||b.vol,b.author].filter(Boolean).join(' · ');
+    return `<div class="card${selIds.has(b.id)?' sel':''}" data-id="${esc(b.id)}"><button class="open" type="button" aria-label="${selMode?'Select':'Read'} ${esc(b.name)}">${u?`<img src="${u}" alt="">`:''}${b.last?`<span class="bar"><i style="width:${pct}%"></i></span>`:''}${b.fav?'<span class="fav" aria-label="Favorite">★</span>':''}${selMode?'<span class="ck"></span>':''}</button>
+      <div class="t">${esc(b.name)}</div>${sub?`<div class="sub">${esc(sub)}</div>`:''}<div class="m"><span>${st}</span><button class="del" type="button" aria-label="Edit ${esc(b.name)}" title="Edit details">⋯</button></div></div>`;
+  }).join(''):`<div class="empty">${libList.length?'No books match this search or filter.':'Your library is empty. Open a .cbz file, or try the sample book to see how it works.'}</div>`;
   // hero: continue reading
   const recent=libList.filter(b=>b.last).sort((a,b)=>b.last-a.last)[0];
   const ht=$('herotext'),btns=`<button class="btn" type="button" data-openf>Open CBZ files</button><button class="btn" type="button" data-sample>Try a sample book</button>`;
@@ -515,15 +596,80 @@ async function renderLib(){
 }
 $('shelf').addEventListener('click',async e=>{
   const card=e.target.closest('.card');if(!card)return;const id=card.dataset.id;
-  if(e.target.closest('.open'))return openBook(id);
-  if(e.target.closest('.del')){
-    const cf=document.createElement('div');cf.className='cf';
-    cf.innerHTML='<b>Remove this book?</b><button class="btn pri" type="button" data-y>Remove</button><button class="btn" type="button" data-n>Keep</button>';
-    card.append(cf);cf.querySelector('[data-n]').focus();
-    cf.onclick=async ev=>{if(ev.target.closest('[data-y]')){await delBook(id);renderLib()}else if(ev.target.closest('[data-n]'))cf.remove()};
+  if(e.target.closest('.open')){
+    if(selMode){selIds.has(id)?selIds.delete(id):selIds.add(id);card.classList.toggle('sel');updBulk();return}
+    return openBook(id);
   }
+  if(e.target.closest('.del'))editBook(id);
 });
-$('q').oninput=renderLib;$('sort').onchange=()=>{try{localStorage.setItem('koma.sort',$('sort').value)}catch{};renderLib()};
+/* ---------- library editing ---------- */
+let libFilter='all',selMode=false;const selIds=new Set();
+try{libFilter=localStorage.getItem('koma.filter')||'all'}catch{}
+$('chips').onclick=e=>{const b=e.target.closest('button');if(!b)return;libFilter=b.dataset.f;try{localStorage.setItem('koma.filter',libFilter)}catch{};renderLib()};
+function updBulk(){$('bulk').hidden=!selMode;$('bulkn').textContent=`${selIds.size} selected`;$('selbtn').textContent=selMode?'Done':'Select'}
+function setSel(on){selMode=on;selIds.clear();updBulk();renderLib()}
+$('selbtn').onclick=()=>setSel(!selMode);
+let bulkDelArm=0;
+$('bulk').onclick=async e=>{
+  const a=e.target.closest('[data-b]')?.dataset.b;if(!a)return;
+  if(a==='done')return setSel(false);
+  if(a==='all'){document.querySelectorAll('#shelf .card').forEach(c=>{selIds.add(c.dataset.id);c.classList.add('sel')});return updBulk()}
+  if(!selIds.size)return toast('Select some books first');
+  const tag=$('bulktag').value.trim();
+  if((a==='tag'||a==='untag')&&!tag){$('bulktag').focus();return toast('Type a tag name first')}
+  if(a==='del'){
+    if(Date.now()>bulkDelArm){bulkDelArm=Date.now()+4000;e.target.textContent=`Delete ${selIds.size}? Tap again`;setTimeout(()=>e.target.textContent='Delete',4000);return}
+    for(const id of selIds)await delBook(id);toast(`Deleted ${selIds.size} book${selIds.size>1?'s':''}`);return setSel(false);
+  }
+  for(const id of selIds){
+    const b=await getBook(id);if(!b)continue;
+    if(a==='read'){b.page=b.count-1;b.last=Date.now()}
+    if(a==='unread'){b.page=0;b.last=0}
+    if(a==='fav'||a==='unfav')b.fav=a==='fav';
+    if(a==='tag')b.tags=[...new Set([...(b.tags||[]),tag])];
+    if(a==='untag')b.tags=(b.tags||[]).filter(t=>t!==tag);
+    await saveBook(b);
+  }
+  toast(`Updated ${selIds.size} book${selIds.size>1?'s':''}`);renderLib();
+};
+async function bookPages(b){return b.kind==='dir'?[...b.files].sort((x,y)=>coll.compare(x.name,y.name)):pagesOf(await readZip(b.file))}
+let edB=null,edCover,edUrl='',edDelArm=0;
+function edPreview(blob){if(edUrl)URL.revokeObjectURL(edUrl);edUrl=blob?URL.createObjectURL(blob):'';$('edimg').src=edUrl||'data:,'}
+async function editBook(id){
+  const b=await getBook(id);if(!b)return;
+  edB=b;edCover=undefined;edDelArm=0;$('eddel').textContent='Delete book';
+  $('edt').value=b.name||'';$('eds').value=b.series||'';$('edv').value=b.vol||'';$('eda').value=b.author||'';$('edg').value=(b.tags||[]).join(', ');
+  $('edd').value=b.set?.dir||'';$('edm').value=b.set?.mode||'';$('edfav').checked=!!b.fav;
+  $('edp').max=$('edcp').max=b.count;$('edp').value=(b.page||0)+1;$('edcp').value=1;
+  edPreview(b.cover);$('ed').showModal();$('edt').focus();
+}
+$('edcpb').onclick=async()=>{
+  const n=Math.max(1,Math.min(edB.count,+$('edcp').value||1));
+  try{const p=await bookPages(edB);const c=await makeCover(edB.file,p[n-1]);if(c){edCover=c;edPreview(c)}}catch{toast('Could not read that page')}
+};
+$('edup').onclick=()=>$('edupf').click();
+$('edupf').onchange=async()=>{const f=$('edupf').files[0];$('edupf').value='';if(!f)return;const c=await makeCover(null,{name:f.name,blob:f});if(c){edCover=c;edPreview(c)}else toast('That image could not be read')};
+$('edun').onclick=()=>{$('edp').value=1;edB._unread=true};
+$('edfin').onclick=()=>{$('edp').value=edB.count;edB._unread=false};
+const edClose=()=>{$('ed').close();edPreview(null)};
+$('edx').onclick=$('edcancel').onclick=edClose;
+$('eddel').onclick=async()=>{
+  if(Date.now()>edDelArm){edDelArm=Date.now()+4000;$('eddel').textContent='Tap again to delete';return}
+  await delBook(edB.id);edClose();toast('Book deleted');renderLib();
+};
+$('edf').onsubmit=async e=>{
+  e.preventDefault();const b=edB;
+  b.name=$('edt').value.trim()||b.name;b.series=$('eds').value.trim();b.vol=$('edv').value.trim();b.author=$('eda').value.trim();
+  b.tags=[...new Set($('edg').value.split(',').map(t=>t.trim()).filter(Boolean))];b.fav=$('edfav').checked;b.edited=true;
+  const set={...(b.set||{})};for(const [k,el] of [['dir','edd'],['mode','edm']]){if($(el).value)set[k]=$(el).value;else delete set[k]}b.set=set;
+  const p=Math.max(1,Math.min(b.count,+$('edp').value||1))-1;
+  if(b._unread&&p===0){b.page=0;b.last=0}else if(p!==(b.page||0)||!b.last&&p>0){b.page=p;b.last=Date.now()}
+  delete b._unread;
+  if(edCover!==undefined)b.cover=edCover;
+  await saveBook(b);edClose();toast('Saved');renderLib();
+};
+$('q').oninput=renderLib;
+addEventListener('keydown',e=>{if(e.key==='Escape'&&selMode&&reader.hidden&&!$('ed').open)setSel(false)});$('sort').onchange=()=>{try{localStorage.setItem('koma.sort',$('sort').value)}catch{};renderLib()};
 try{$('sort').value=localStorage.getItem('koma.sort')||'recent'}catch{}
 $('openbtn').onclick=()=>$('file').click();
 $('file').onchange=()=>{addFiles($('file').files);$('file').value=''};
@@ -566,6 +712,7 @@ async function closeBook(keep){
   R.cache.clear();R.tok++;thumbIO?.disconnect();vIO?.disconnect();
   sheet.innerHTML='';strip.innerHTML='';$('thumbs').innerHTML='';
   for(const id of['pset','pthumb','pimg','help','endc'])$(id).hidden=true;
+  if(selMode&&!keep){selMode=false;selIds.clear();updBulk()}
   if(!keep){R.book=null;reader.hidden=true;$('lib').hidden=false;renderLib();if(document.fullscreenElement)document.exitFullscreen().catch(()=>{})}
 }
 
